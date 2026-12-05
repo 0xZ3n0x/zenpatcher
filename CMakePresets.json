@@ -1,0 +1,219 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "ps5-sdk",
+      "hidden": true,
+      "environment": {
+        "PS5_PAYLOAD_SDK": "/opt/ps5-payload-sdk"
+      },
+      "toolchainFile": "$env{PS5_PAYLOAD_SDK}/toolchain/prospero.cmake"
+    },
+    {
+      "name": "ps5",
+      "inherits": "ps5-sdk",
+      "displayName": "PS5 payload",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_VERBOSE_MAKEFILE": "OFF"
+      }
+    },
+    {
+      "name": "host",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    },
+    {
+      "name": "debug",
+      "inherits": "host",
+      "displayName": "Debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "release",
+      "inherits": "host",
+      "displayName": "Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "asan",
+      "inherits": "host",
+      "displayName": "Debug + AddressSanitizer + UndefinedBehaviorSanitizer",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ENABLE_SANITIZE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ps5",
+      "configurePreset": "ps5"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "asan",
+      "configurePreset": "asan"
+    },
+    {
+      "name": "ps5-release",
+      "displayName": "The file to publish, build/ps5/release/ghostpatcher.elf",
+      "configurePreset": "ps5",
+      "targets": [
+        "release"
+      ]
+    },
+    {
+      "name": "deploy",
+      "displayName": "Send the payload to the console at $PS5_HOST",
+      "configurePreset": "ps5",
+      "targets": [
+        "deploy"
+      ]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "debug",
+      "inherits": "base",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "inherits": "base",
+      "configurePreset": "release"
+    },
+    {
+      "name": "asan",
+      "inherits": "base",
+      "configurePreset": "asan"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "ps5",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "ps5"
+        },
+        {
+          "type": "build",
+          "name": "ps5"
+        }
+      ],
+      "displayName": "Build build/ps5/ghostpatcher.elf"
+    },
+    {
+      "name": "ps5-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "ps5"
+        },
+        {
+          "type": "build",
+          "name": "ps5-release"
+        }
+      ],
+      "displayName": "Build build/ps5/release/ghostpatcher.elf, the file to publish"
+    },
+    {
+      "name": "deploy",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "ps5"
+        },
+        {
+          "type": "build",
+          "name": "deploy"
+        }
+      ],
+      "displayName": "Build the payload and send it to the console at $PS5_HOST"
+    },
+    {
+      "name": "asan",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "asan"
+        },
+        {
+          "type": "build",
+          "name": "asan"
+        },
+        {
+          "type": "test",
+          "name": "asan"
+        }
+      ],
+      "displayName": "Host tests under AddressSanitizer and UndefinedBehaviorSanitizer"
+    },
+    {
+      "name": "debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "debug"
+        },
+        {
+          "type": "build",
+          "name": "debug"
+        },
+        {
+          "type": "test",
+          "name": "debug"
+        }
+      ],
+      "displayName": "Host tests, debug build"
+    },
+    {
+      "name": "release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "release"
+        },
+        {
+          "type": "build",
+          "name": "release"
+        },
+        {
+          "type": "test",
+          "name": "release"
+        }
+      ],
+      "displayName": "Host tests, release build"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Build artifacts
+gen/
+**/*.o
+**/*.so
+**/*.a
+build/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Local secrets
+*.env
+.env.*
+.claude/
+
+# Local settings
+/CMakeUserPresets.json

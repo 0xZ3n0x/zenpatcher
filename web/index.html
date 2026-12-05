@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ghostpatcher</title>
+<style>
+  :root {
+    --bg: #12151c; --panel: #1b2029; --line: #2a313d; --text: #e6e9ef; --dim: #8b94a5;
+    --accent: #3ec7b0; --warn: #e0a84a; --bad: #e06a6a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); }
+  .ver { color: var(--dim); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .big { font-size: 22px; font-weight: 600; }
+  .dim { color: var(--dim); }
+  .row { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  label { display: flex; align-items: center; gap: 8px; }
+  input[type=number] { width: 110px; padding: 8px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  button { padding: 9px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #0c1714;
+    font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 13px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .applies { background: rgba(62,199,176,.15); color: var(--accent); }
+  .off { background: rgba(139,148,165,.15); color: var(--dim); }
+  .on { background: rgba(62,199,176,.15); color: var(--accent); }
+  #games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  button.game { display: flex; align-items: center; gap: 12px; padding: 10px; text-align: left; background: var(--bg);
+    color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+  button.game.selected { border-color: var(--accent); }
+  .icon { width: 56px; height: 56px; flex: none; border-radius: 8px; background: var(--line); object-fit: cover; }
+  .name { display: block; font-weight: 600; }
+  .sub { display: block; color: var(--dim); font-size: 13px; }
+  .note { color: var(--dim); font-size: 13px; margin-top: 2px; white-space: pre-line; }
+  .version, .elf { background: rgba(224,168,74,.15); color: var(--warn); }
+  #msg { min-height: 22px; color: var(--dim); }
+  #msg.err { color: var(--bad); }
+
+  /* The console's browser draws at 1080p and the picture may be scaled up from
+     there, which blurs thin and faint text: larger, heavier and brighter. */
+  html.console { --dim: #c3cbda; --text: #fff; --line: #3d4658; }
+  .console body { font-size: 21px; font-weight: 500; }
+  .console main { max-width: 1500px; padding: 16px 24px 40px; }
+  .console header { margin-bottom: 12px; }
+  .console h1 { font-size: 32px; }
+  .console h2 { font-size: 19px; font-weight: 700; }
+  .console .ver, .console .sub, .console .note { font-size: 18px; }
+  .console .big { font-size: 28px; }
+  .console input[type=number] { width: 140px; }
+  .console input[type=checkbox] { width: 28px; height: 28px; flex: none; }
+  .console button { padding: 12px 22px; }
+  .console #games { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+  .console button.game { padding: 12px; border-width: 3px; }
+  .console .icon { width: 80px; height: 80px; }
+  .console .name { font-size: 23px; font-weight: 700; }
+  .console table { font-size: 21px; }
+  .console th { font-size: 18px; font-weight: 700; }
+  .console th, .console td { padding: 12px 8px; }
+  .console .tag { font-size: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>ghost<span>patcher</span></h1><span class="ver" id="ver"></span></header>
+
+  <div class="grid">
+    <section>
+      <h2>Game</h2>
+      <div id="game" class="big dim">No game running</div>
+      <div id="gameInfo" class="dim"></div>
+      <div class="row">
+        <button id="apply" disabled>Apply patches now</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Settings</h2>
+      <div class="row"><label><input type="checkbox" id="auto"> Apply patches when a game starts</label></div>
+      <div class="row"><label>Delay <input type="number" id="delay" min="0" max="600000" step="500"> ms</label></div>
+      <div class="row"><button id="save" class="ghost">Save</button></div>
+      <div class="dim" id="files"></div>
+    </section>
+  </div>
+
+  <section style="margin-bottom: 16px">
+    <h2>Games</h2>
+    <div id="games"></div>
+    <label id="allGamesRow" class="dim" hidden><input type="checkbox" id="allGames"> <span id="allGamesText"></span></label>
+  </section>
+
+  <section>
+    <h2 id="patchesHead">Patches</h2>
+    <div class="dim">Every patch starts off. Turn on the ones you want; the game does not need to run.
+      They are applied when the game starts, or with <b>Apply patches now</b>. A patch already written
+      stays until the game restarts.</div>
+    <div class="row"><label id="allVersionsRow" class="dim" hidden><input type="checkbox" id="allVersions"> <span id="allVersionsText"></span></label></div>
+    <div id="msg"></div>
+    <table id="table" hidden>
+      <thead><tr><th>On</th><th>Patch</th><th>AppVer</th><th>File</th><th>Lines</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+if (/PlayStation/.test(navigator.userAgent)) document.documentElement.className = "console";
+const statusText = {
+  applies: "applies", on: "on", off: "off", version: "other version", elf: "other executable"
+};
+let runningTitle = undefined; // as last reported; null when no game runs
+let patchFiles = -1;
+let selected = null; // title ID whose patches are listed
+let titles = [];     // as /api/titles lists them
+let listed = null;   // the last /api/patches answer shown
+let settingsLoaded = false;
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// The lines under a patch's name. Community notes write line breaks as "\n".
+function details(e) {
+  let html = "";
+  if (e.note) html += "<div class='note'>" + esc(e.note.replace(/\\n/g, "\n")) + "</div>";
+  if (e.author) html += "<div class='note'>by " + esc(e.author) + "</div>";
+  return html;
+}
+
+function message(text, isError) {
+  $("msg").textContent = text;
+  $("msg").className = isError ? "err" : "";
+}
+
+async function call(method, url) {
+  const r = await fetch(url, { method });
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.error || r.statusText);
+  return body;
+}
+
+function showStatus(s) {
+  $("ver").textContent = s.version;
+  $("files").textContent = s.patchFiles + " patch file(s) in /data/ghostpatcher/patches";
+  if (!settingsLoaded) {
+    $("auto").checked = s.auto;
+    $("delay").value = s.delay;
+    settingsLoaded = true;
+  }
+  const g = s.game;
+  $("apply").disabled = !g;
+  if (g) {
+    $("game").textContent = g.titleId;
+    $("game").classList.remove("dim");
+    $("gameInfo").textContent = "version " + (g.version || "unknown") + " · " + (g.elf || "?") +
+      " · " + (g.patched ? "patched" : "not patched yet");
+  } else {
+    $("game").textContent = "No game running";
+    $("game").classList.add("dim");
+    $("gameInfo").textContent = "";
+  }
+  const title = g ? g.titleId : null;
+  if (title !== runningTitle || s.patchFiles !== patchFiles) {
+    // A game that has just started is the one to show.
+    if (title && title !== runningTitle) selected = title;
+    runningTitle = title;
+    patchFiles = s.patchFiles;
+    loadTitles().catch(e => message(e.message, true));
+  }
+}
+
+async function refresh() {
+  try { showStatus(await call("GET", "/api/status")); }
+  catch (e) { message("ghostpatcher is not reachable: " + e.message, true); }
+}
+
+async function loadTitles() {
+  titles = (await call("GET", "/api/titles")).titles;
+  if (runningTitle && !titles.some(t => t.id === runningTitle))
+    titles.unshift({ id: runningTitle, name: "", version: "", installed: true, patches: 0 });
+  if (!titles.some(t => t.id === selected)) {
+    const first = titles.find(t => t.installed && t.patches) || titles[0];
+    selected = runningTitle || (first ? first.id : null);
+  }
+  showGames();
+  await loadPatches();
+}
+
+// One button per installed game; titles that only have a patch file on request.
+function showGames() {
+  const others = titles.filter(t => !t.installed).length;
+  const all = $("allGames").checked;
+  $("games").innerHTML = titles.filter(t => t.installed || all || t.id === selected).map(t => {
+    const count = !t.installed ? "not installed" : t.patches ? t.patches + " patch(es)" : "no patch";
+    const sub = [t.version, t.id, count].filter(Boolean).join(" \u00b7 ");
+    const icon = t.installed ? "<img class='icon' alt='' src='/api/icon?title=" + esc(t.id) +
+      "' onerror=\"this.removeAttribute('src')\">" : "<span class='icon'></span>";
+    return "<button class='game" + (t.id === selected ? " selected" : "") + "' data-id='" + esc(t.id) + "'>" + icon +
+      "<span><span class='name'>" + (t.id === runningTitle ? "\u25B6 " : "") + esc(t.name || t.id) +
+      "</span><span class='sub'>" + esc(sub) + "</span></span></button>";
+  }).join("") || "<div class='dim'>No installed game found.</div>";
+  $("allGamesRow").hidden = !others;
+  $("allGamesText").textContent = "also show " + others + " title(s) that have a patch file but are not installed";
+}
+
+async function loadPatches(given) {
+  if (!selected) {
+    $("table").hidden = true;
+    message("No game and no patch file yet.");
+    return;
+  }
+  const p = given || await call("GET", "/api/patches?title=" + encodeURIComponent(selected));
+  if (p.titleId !== selected) return; // another game was picked meanwhile
+  listed = p;
+  showPatches();
+}
+
+// Patches for other versions are left out unless asked for or turned on.
+function showPatches() {
+  const p = listed;
+  const t = titles.find(t => t.id === p.titleId);
+  $("patchesHead").textContent = "Patches" + (t && t.name ? " \u2014 " + t.name : "") +
+    (p.version ? " " + p.version : "");
+  const hidden = p.entries.filter(e => e.status === "version" && !e.enabled);
+  $("allVersionsRow").hidden = !hidden.length;
+  $("allVersionsText").textContent = "also show " + hidden.length + " patch(es) for other versions";
+  const shown = p.entries.filter(e => $("allVersions").checked || !hidden.includes(e));
+  $("table").hidden = !shown.length;
+  if (!shown.length) {
+    message(p.entries.length ? "No patch for this version." : "No patch file for " + p.titleId + ".");
+    return;
+  }
+  const applies = shown.filter(e => e.status === "applies").length;
+  const on = shown.filter(e => e.enabled).length;
+  message(p.running
+    ? applies + " of " + shown.length + " patch(es) turned on and matching the running game."
+    : on + " of " + shown.length + " patch(es) turned on. They are applied when the game starts.");
+  $("rows").innerHTML = shown.map(e =>
+    "<tr><td><input type='checkbox' data-key='" + e.key + "'" + (e.enabled ? " checked" : "") +
+    "></td><td>" + esc(e.name) + details(e) + "</td><td>" + esc(e.appVer) + "</td><td class='dim'>" + esc(e.file) +
+    "</td><td>" + e.lines + "</td><td><span class='tag " + e.status + "'>" + statusText[e.status] +
+    "</span></td></tr>").join("");
+}
+
+$("rows").onchange = async ev => {
+  const box = ev.target;
+  if (!box.dataset.key) return;
+  box.disabled = true;
+  try {
+    await loadPatches(await call("POST", "/api/enable?key=" + box.dataset.key + "&on=" + (box.checked ? 1 : 0) +
+      "&title=" + encodeURIComponent(selected)));
+  } catch (e) {
+    box.checked = !box.checked;
+    box.disabled = false;
+    message(e.message, true);
+  }
+};
+
+$("games").onclick = ev => {
+  const button = ev.target.closest("button[data-id]");
+  if (!button) return;
+  selected = button.dataset.id;
+  showGames();
+  loadPatches().catch(e => message(e.message, true));
+};
+
+$("allGames").onchange = showGames;
+$("allVersions").onchange = () => { if (listed) showPatches(); };
+
+$("save").onclick = async () => {
+  try {
+    const s = await call("POST", "/api/config?auto=" + ($("auto").checked ? 1 : 0) +
+      "&delay=" + encodeURIComponent($("delay").value));
+    settingsLoaded = false;
+    showStatus(s);
+    message("Settings saved.");
+  } catch (e) { message(e.message, true); }
+};
+
+$("apply").onclick = async () => {
+  $("apply").disabled = true;
+  try {
+    const r = await call("POST", "/api/apply");
+    message(r.applied + " patch(es) applied." + (r.complete ? "" : " Some could not be applied."), !r.complete);
+  } catch (e) { message(e.message, true); }
+  refresh();
+};
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Official SDK release, pinned so builds are reproducible.
+  SDK_VERSION: v0.50
+
+jobs:
+  host-tests:
+    name: Host tests (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, debug, release]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build
+      - name: Build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check formatting
+        run: |
+          # The version the code is formatted with; another one may wrap
+          # lines differently.
+          pip install --user clang-format==21.1.8
+          git ls-files 'src/*.cpp' 'src/*.hpp' 'src/*.c' 'src/*.h' 'test/*.cpp' 'test/*.hpp' \
+            | xargs "$HOME/.local/bin/clang-format" --dry-run --Werror
+
+  ps5-build:
+    name: Console build (ps5-payload-sdk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 cmake ninja-build unzip python3
+      - name: Install ps5-payload-sdk
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/ps5-payload-sdk.zip" \
+            "https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip"
+          # Where the preset ps5-sdk expects it.
+          sudo unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d /opt
+          # The SDK wrappers pick the highest llvm-config they find; pin it to
+          # the version installed above (an absolute path: the wrapper
+          # resolves it with readlink -f).
+          echo "LLVM_CONFIG=$(command -v llvm-config-18)" >> "$GITHUB_ENV"
+      - name: Build the release file
+        run: cmake --workflow --preset ps5-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghostpatcher
+          path: |
+            build/ps5/release/ghostpatcher.elf
+            build/ps5/release/ghostpatcher.elf.sha256
+          if-no-files-found: error

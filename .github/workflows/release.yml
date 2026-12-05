@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Release
+
+# Push a tag like v0.2.0 on main; this builds the console payload and
+# publishes it as a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  # The same SDK release as in ci.yml.
+  SDK_VERSION: v0.50
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Check the tag is on main and matches the version
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::tag ${GITHUB_REF_NAME} is not on main"; exit 1; }
+          version=$(sed -n 's/^project(ghostpatcher VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          [ "${GITHUB_REF_NAME}" = "v${version}" ] \
+            || { echo "::error::tag ${GITHUB_REF_NAME} does not match the version ${version} in CMakeLists.txt"; exit 1; }
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 cmake ninja-build unzip python3
+      - name: Install ps5-payload-sdk
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/ps5-payload-sdk.zip" \
+            "https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip"
+          sudo unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d /opt
+          echo "LLVM_CONFIG=$(command -v llvm-config-18)" >> "$GITHUB_ENV"
+      - name: Build the release file
+        run: cmake --workflow --preset ps5-release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub's generated notes name the authors and add a "New
+          # Contributors" section; keep only the list of changes.
+          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="${GITHUB_REF_NAME}" --jq .body \
+            | sed -E 's/ by @[A-Za-z0-9-]+( in |$)/\1/' \
+            | awk '/^## New Contributors/ {skip=1; next} /^\*\*Full Changelog/ {skip=0} !skip' \
+            > release-notes.md
+          gh release create "${GITHUB_REF_NAME}" \
+            build/ps5/release/ghostpatcher.elf build/ps5/release/ghostpatcher.elf.sha256 \
+            --title "ghostpatcher ${GITHUB_REF_NAME#v}" \
+            --notes-file release-notes.md

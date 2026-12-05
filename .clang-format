@@ -1,0 +1,15 @@
+BasedOnStyle: Microsoft
+PointerAlignment: Left
+# Every if, else, for and while body gets braces, even a single line.
+InsertBraces: true
+# Declarations inside extern "C" { } are not indented.
+IndentExternBlock: NoIndent
+# template <...> on its own line.
+BreakTemplateDeclarations: Yes
+# FreeBSD headers such as <sys/event.h> and <sys/sysctl.h> expect the basic
+# types to be declared first, so keep these two at the top of their block.
+IncludeCategories:
+  - Regex: '^<(stdint|sys/types)\.h>$'
+    Priority: 1
+  - Regex: '.*'
+    Priority: 2

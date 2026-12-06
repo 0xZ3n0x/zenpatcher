@@ -31,6 +31,28 @@ page, on the console itself or from a phone or PC on the same network.
 - A "ghostpatcher" entry on the home screen that opens the web page
 - Patches games only, never system processes
 
+## Why ghostpatcher
+
+ghostpatcher was started before [ps-patch-system](https://github.com/illusionyy/ps-patch-system)
+came along and is kept going on purpose, with one goal: interfere with the console as little
+as possible. It writes nothing into system processes and puts no code of its own into a game;
+it writes only the bytes a patch file asks for, and reads every one back. Some ideas come from
+ps-patch-system, such as every patch starting off until you turn it on, and reading a game's
+execute-only code with the console's debugger call.
+
+| Topic | ps-patch-system | ghostpatcher |
+|---|---|---|
+| **Approach** | Hooks SceShellCore and holds each new game until it is patched | Watches game launches with kqueue and never writes to the system |
+| **When it writes** | Before the game starts, so early patches work | After the game starts, so early patches can come too late |
+| **System processes** | Modified; byte patterns per firmware | Untouched; no firmware dependency |
+| **Scope** | Games, libraries (PRX), system patches, 120 Hz | The game's main executable only |
+| **Code in the game** | Hooks and shellcode run inside it | None; only the patch file's bytes |
+| **Writing** | `mdbg_copyin`, then kernel writes to physical memory | ptrace, every write read back, retried for about a minute |
+| **Structure** | Several payloads talking over TCP and signals | One payload, tested on a PC |
+| **Trade-off** | Earlier and wider, but more invasive | Minimal and safer, but no early or library patches |
+
+The comparison comes from reading ps-patch-system's code, not from running the two side by side.
+
 ## What you need
 
 - A PS5 that runs payloads, with [kstuff-lite](https://github.com/EchoStretch/kstuff-lite)
@@ -196,6 +218,7 @@ that source here.
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) — SDK for building PS5 payloads (GPLv3+)
 - [elf-arsenal](https://git.etawen.dev/soniciso/elf-arsenal) — the patch engine ghostpatcher's is based on (GPLv3+)
 - [PS-Game-Patch](https://github.com/illusionyy/PS-Game-Patch) — patch XML format
+- [ps-patch-system](https://github.com/illusionyy/ps-patch-system) — the patcher some of ghostpatcher's ideas come from (Apache-2.0)
 - [yxml](https://code.blicky.net/yorhel/yxml) — XML parser (MIT, `third_party/yxml`)
 - [jsmn](https://github.com/zserge/jsmn) — JSON tokenizer (MIT, `third_party/jsmn`)
 - [GoogleTest](https://github.com/google/googletest) — the tests (BSD-3-Clause, `third_party/googletest`)
